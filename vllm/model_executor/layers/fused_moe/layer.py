@@ -258,6 +258,21 @@ class FusedMoE(PluggableLayer):
 
         self.update_expert_map_info()
 
+        # Expert offload override: allow subclass to preset _expert_map
+        # before __init__ to use a smaller device weight and skip loading
+        # experts that exceed the device budget.
+        if hasattr(self, '_expert_map_offload'):
+            import logging
+            _log = logging.getLogger("vllm.fused_moe")
+            _log.warning(
+                "[EXPERT_OFFLOAD HOOK] overriding _expert_map -> %s, "
+                "local_num_experts %d -> %d",
+                self._expert_map_offload.tolist()[:8],
+                self.local_num_experts,
+                self._expert_map_offload_count)
+            self._expert_map = self._expert_map_offload
+            self.local_num_experts = self._expert_map_offload_count
+
         self.top_k = top_k
 
         assert intermediate_size % self.tp_size == 0
